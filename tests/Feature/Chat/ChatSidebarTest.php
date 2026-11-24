@@ -48,3 +48,14 @@ test('sidebar shows a session created after it was rendered', function () {
     $sidebar->assertSee('Sesi yang baru dibuat')
         ->assertSet('activeSessionId', $session->id);
 });
+
+test('sidebar highlights a session another component opened and lists it', function () {
+    $user = User::factory()->create();
+    $sidebar = Livewire::actingAs($user)->test(ChatSidebar::class);
+    $session = ChatSession::factory()->for($user)->create(['title' => 'Ulasan CV: cv-budi.docx']);
+
+    $sidebar->dispatch('session-selected', sessionId: $session->id);
+
+    $sidebar->assertSet('activeSessionId', $session->id)
+        ->assertSee('Ulasan CV: cv-budi.docx');
+});

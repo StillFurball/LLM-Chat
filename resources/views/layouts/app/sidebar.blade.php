@@ -13,6 +13,7 @@
             {{-- On the chat page the sidebar is the conversation history, as in other AI chat apps. --}}
             @if (request()->routeIs('chat'))
                 <livewire:chat-sidebar />
+                <livewire:cv-scanner />
             @else
                 <flux:sidebar.nav>
                     <flux:sidebar.item icon="arrow-left" :href="route('chat')" wire:navigate>

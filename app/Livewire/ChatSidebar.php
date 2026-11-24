@@ -26,7 +26,17 @@ class ChatSidebar extends Component
     {
         $this->activeSessionId = $sessionId;
 
-        $this->dispatch('session-selected', sessionId: $sessionId);
+        // Only ChatBox needs it; the sidebar already highlighted the session above.
+        $this->dispatch('session-selected', sessionId: $sessionId)->to(ChatBox::class);
+    }
+
+    /**
+     * Highlight a session another component opened, such as the chat the CV review was written into.
+     */
+    #[On('session-selected')]
+    public function highlightSession(?int $sessionId = null): void
+    {
+        $this->activeSessionId = $sessionId;
     }
 
     /**

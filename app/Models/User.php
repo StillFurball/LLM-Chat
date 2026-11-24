@@ -42,6 +42,14 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<CvScan, $this>
+     */
+    public function cvScans(): HasMany
+    {
+        return $this->hasMany(CvScan::class);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
