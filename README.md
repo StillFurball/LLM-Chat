@@ -62,10 +62,9 @@ Permintaan pertama setelah Ollama menganggur bisa memakan waktu lebih dari satu 
 | --- | --- |
 | `OLLAMA_URL` | Alamat Ollama, bawaan `http://localhost:11434`. |
 | `OLLAMA_MODEL` | Model Ollama, bawaan `qwen3:14b`. |
-| `SENOPATI_URL` | Endpoint fallback. Kosongkan untuk mematikan fallback. |
-| `SENOPATI_TOKEN` | Token Bearer untuk Senopati. |
-| `SENOPATI_API_KEY` | Disediakan, belum dipakai (lihat catatan Senopati di bawah). |
-| `SENOPATI_MODEL` | Nama model yang dikirim ke Senopati. |
+| `SENOPATI_URL` | Base URL gateway Senopati, misalnya `https://senopati.lab-alpro.com/llm-gateway/v1`. Kosongkan untuk mematikan fallback. |
+| `SENOPATI_API_KEY` | API key Senopati (`sk-...`), dikirim sebagai token Bearer. |
+| `SENOPATI_MODEL` | Nama model yang dikirim ke Senopati, bawaan `qwen3:14b`. |
 | `LLM_SYSTEM_PROMPT` | Peran asisten. Ganti nilainya untuk mengganti tema. Satu baris, tanpa tanda kutip ganda di dalamnya. |
 | `LLM_TIMEOUT` | Batas waktu tunggu jawaban LLM dalam detik, bawaan `120`. |
 
@@ -337,14 +336,23 @@ Ketiganya dikerjakan.
 | Challenge | Yang dibuat | Cara mencoba |
 | --- | --- | --- |
 | 1. System prompt | `LlmClient` selalu menyisipkan `LLM_SYSTEM_PROMPT` sebagai pesan `system` pertama, untuk API maupun halaman chat. | Tanyakan hal di luar topik karier; asisten menolak dengan sopan. Ganti nilainya di `.env` untuk mengganti tema. |
-| 2. Fallback Senopati | Jika Ollama tidak terjangkau, kehabisan waktu, atau mengembalikan status gagal, kegagalannya dicatat sebagai peringatan di log lalu permintaan dialihkan ke Senopati. Fallback dilewati bila `SENOPATI_URL` kosong. | Matikan Ollama lalu kirim prompt. Lihat catatan di bawah: format permintaan Senopati masih perlu dikonfirmasi. |
+| 2. Fallback Senopati | Jika Ollama tidak terjangkau, kehabisan waktu, atau mengembalikan status gagal, kegagalannya dicatat sebagai peringatan di log lalu permintaan dialihkan ke Senopati. Fallback dilewati bila `SENOPATI_URL` kosong. | Matikan Ollama lalu kirim prompt. Jawaban tersimpan dengan model dari Senopati. |
 | 3. Streaming SSE | `POST /api/chat-ai/stream` meneruskan potongan jawaban Ollama sebagai Server-Sent Events dan menyimpan jawaban utuh setelah selesai. | Jalankan contoh curl di bagian endpoint tersebut. |
 
 ## Catatan fallback Senopati
 
-Format API Senopati belum diverifikasi dengan dokumentasi resminya. Implementasi saat ini mengikuti contoh di
-slide: mengirim `prompt` ke `SENOPATI_URL` dan membaca `result` dari jawabannya. Jika format aslinya berbeda,
-cukup ubah method `askSenopati` di `app/Services/LlmClient.php`.
+Senopati adalah gateway yang kompatibel dengan API OpenAI. `askSenopati` di `app/Services/LlmClient.php` mengirim
+`POST {SENOPATI_URL}/chat/completions` dengan header `Authorization: Bearer {SENOPATI_API_KEY}` dan isi
+`{"model": ..., "messages": [...]}`, lalu membaca jawaban dari `choices[0].message.content` dan jumlah token dari
+`usage.total_tokens`. Model berpikir seperti qwen3 mengirim proses berpikirnya di field terpisah
+(`reasoning_content`), tetapi gateway kadang membocorkan ujung proses itu ke `content` dan menutupnya dengan
+`</think>`. Karena itu hanya teks setelah `</think>` terakhir yang disimpan sebagai jawaban.
+
+Daftar model yang tersedia bisa dilihat dengan:
+
+```bash
+curl https://senopati.lab-alpro.com/llm-gateway/v1/models -H "Authorization: Bearer <SENOPATI_API_KEY>"
+```
 
 ## Tes
 

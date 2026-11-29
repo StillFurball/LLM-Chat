@@ -200,28 +200,26 @@ class LlmClient
     }
 
     /**
-     * shortcut: format API Senopati belum diverifikasi. Ini mengikuti contoh slide (kirim `prompt`, baca `result`),
-     * memakai SENOPATI_URL sebagai endpoint penuh, dan belum mengirim SENOPATI_API_KEY. Koreksi method ini saja
-     * setelah dokumentasi asli Senopati tersedia.
+     * Senopati is an OpenAI-compatible gateway, authenticated with SENOPATI_API_KEY as a Bearer token.
+     * Thinking models such as qwen3 return their reasoning in a separate field, but the gateway sometimes leaks
+     * its tail into `content`, closed by </think>; only the text after that tag is the answer.
      *
      * @param  array<int, array{role: string, content: string}>  $messages
      * @return array{content: string, model: string, tokens: int|null}
      */
     private function askSenopati(array $messages): array
     {
-        $token = config('services.llm.senopati.token');
+        $apiKey = config('services.llm.senopati.api_key');
 
         $response = $this->http()
-            ->when(filled($token), fn (PendingRequest $http) => $http->withToken($token))
-            ->post(config('services.llm.senopati.url'), [
+            ->when(filled($apiKey), fn (PendingRequest $http) => $http->withToken($apiKey))
+            ->post(rtrim(config('services.llm.senopati.url'), '/').'/chat/completions', [
                 'model' => config('services.llm.senopati.model'),
-                'prompt' => collect($messages)
-                    ->map(fn (array $message) => $message['role'].': '.$message['content'])
-                    ->implode("\n\n"),
+                'messages' => $messages,
             ])
             ->throw();
 
-        $content = $response->json('result');
+        $content = $response->fluent()->string('choices.0.message.content')->afterLast('</think>')->trim()->value();
 
         if (blank($content)) {
             throw new UnexpectedValueException('Senopati mengembalikan jawaban kosong.');
@@ -230,7 +228,7 @@ class LlmClient
         return [
             'content' => $content,
             'model' => config('services.llm.senopati.model'),
-            'tokens' => null,
+            'tokens' => $response->json('usage.total_tokens'),
         ];
     }
 }

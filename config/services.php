@@ -43,8 +43,8 @@ return [
             'model' => env('OLLAMA_MODEL', 'qwen3:14b'),
         ],
         'senopati' => [
+            // Base URL of Senopati's OpenAI-compatible gateway, such as https://senopati.lab-alpro.com/llm-gateway/v1.
             'url' => env('SENOPATI_URL'),
-            'token' => env('SENOPATI_TOKEN'),
             'api_key' => env('SENOPATI_API_KEY'),
             'model' => env('SENOPATI_MODEL', 'qwen3:14b'),
         ],

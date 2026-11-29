@@ -15,8 +15,8 @@ beforeEach(function () {
         'services.llm.system_prompt' => 'Anda adalah asisten karier.',
         'services.llm.ollama.url' => 'http://ollama.test',
         'services.llm.ollama.model' => 'qwen3:14b',
-        'services.llm.senopati.url' => 'http://senopati.test/api/chat',
-        'services.llm.senopati.token' => 'senopati-token',
+        'services.llm.senopati.url' => 'http://senopati.test/v1',
+        'services.llm.senopati.api_key' => 'senopati-key',
         'services.llm.senopati.model' => 'senopati-model',
     ]);
 });
@@ -137,7 +137,14 @@ test('chat falls back to Senopati when Ollama is unreachable', function () {
     Sanctum::actingAs(User::factory()->create());
     Http::fake([
         'ollama.test/api/chat' => Http::failedConnection(),
-        'senopati.test/api/chat' => Http::response(['result' => 'Jawaban dari Senopati.']),
+        'senopati.test/v1/chat/completions' => Http::response([
+            'choices' => [[
+                'index' => 0,
+                'message' => ['role' => 'assistant', 'content' => 'Jawaban dari Senopati.', 'reasoning_content' => 'Pengguna menyapa.'],
+                'finish_reason' => 'stop',
+            ]],
+            'usage' => ['prompt_tokens' => 29, 'completion_tokens' => 59, 'total_tokens' => 88],
+        ]),
     ]);
 
     $response = $this->postJson(route('api.chat-ai.store'), ['prompt' => 'Halo']);
@@ -150,18 +157,40 @@ test('chat falls back to Senopati when Ollama is unreachable', function () {
         'role' => 'assistant',
         'content' => 'Jawaban dari Senopati.',
         'model' => 'senopati-model',
-        'tokens_used' => null,
+        'tokens_used' => 88,
     ]);
-    Http::assertSent(fn (Request $request) => $request->url() === 'http://senopati.test/api/chat'
-        && $request->hasHeader('Authorization', 'Bearer senopati-token')
-        && str_contains($request['prompt'], 'Halo'));
+    Http::assertSent(fn (Request $request) => $request->url() === 'http://senopati.test/v1/chat/completions'
+        && $request->hasHeader('Authorization', 'Bearer senopati-key')
+        && $request['model'] === 'senopati-model'
+        && $request['messages'] === [
+            ['role' => 'system', 'content' => 'Anda adalah asisten karier.'],
+            ['role' => 'user', 'content' => 'Halo'],
+        ]);
+});
+
+test('chat stores only the answer when Senopati leaks its reasoning before </think>', function () {
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake([
+        'ollama.test/api/chat' => Http::failedConnection(),
+        'senopati.test/v1/chat/completions' => Http::response([
+            'choices' => [['message' => [
+                'role' => 'assistant',
+                'content' => "pengguna meminta satu tips CV, jawab singkat.\n</think>\n\nTulis pencapaian dengan angka.",
+            ]]],
+        ]),
+    ]);
+
+    $response = $this->postJson(route('api.chat-ai.store'), ['prompt' => 'Beri satu tips CV']);
+
+    $response->assertCreated()->assertJsonPath('data.ai_response', 'Tulis pencapaian dengan angka.');
+    $this->assertDatabaseHas('chat_messages', ['role' => 'assistant', 'content' => 'Tulis pencapaian dengan angka.']);
 });
 
 test('chat returns 503 and keeps the prompt when every provider fails', function () {
     Sanctum::actingAs(User::factory()->create());
     Http::fake([
         'ollama.test/api/chat' => Http::response(['error' => 'model not found'], 500),
-        'senopati.test/api/chat' => Http::failedConnection(),
+        'senopati.test/v1/chat/completions' => Http::failedConnection(),
     ]);
     Log::spy();
 
@@ -210,7 +239,7 @@ test('chat stream sends an error event and keeps the prompt when every provider 
     Sanctum::actingAs(User::factory()->create());
     Http::fake([
         'ollama.test/api/chat' => Http::failedConnection(),
-        'senopati.test/api/chat' => Http::response(status: 500),
+        'senopati.test/v1/chat/completions' => Http::response(status: 500),
     ]);
 
     $events = $this->postJson(route('api.chat-ai.stream'), ['prompt' => 'Halo'])->streamedContent();

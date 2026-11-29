@@ -138,7 +138,8 @@
 </section>
 
 @if ($this->codeBlocks)
-    <aside class="hidden min-h-0 w-[26rem] shrink-0 flex-col gap-3 overflow-y-auto border-s border-zinc-200 p-4 xl:flex dark:border-zinc-700" aria-label="{{ __('Kode dari jawaban terakhir') }}">
+    {{-- From lg up, so a 1024px projector or a zoomed browser still shows it; narrower there to leave room for the chat. --}}
+    <aside class="hidden min-h-0 w-80 shrink-0 flex-col gap-3 overflow-y-auto border-s border-zinc-200 p-4 lg:flex xl:w-[26rem] dark:border-zinc-700" aria-label="{{ __('Kode dari jawaban terakhir') }}">
         <flux:heading>{{ __('Kode dari jawaban terakhir') }}</flux:heading>
 
         @foreach ($this->codeBlocks as $block)

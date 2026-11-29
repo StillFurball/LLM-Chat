@@ -15,6 +15,8 @@ use Livewire\WithFileUploads;
 
 /**
  * Uploads a CV for the ScanCv job and polls its progress while the job runs in the background.
+ *
+ * @property-read CvScan|null $scan
  */
 class CvScanner extends Component
 {

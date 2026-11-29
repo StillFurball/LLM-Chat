@@ -15,7 +15,9 @@ beforeEach(function () {
         'services.llm.system_prompt' => 'Anda adalah asisten karier.',
         'services.llm.ollama.url' => 'http://ollama.test',
         'services.llm.ollama.model' => 'qwen3:14b',
-        'services.llm.senopati.url' => 'http://senopati.test/api/chat',
+        'services.llm.senopati.url' => 'http://senopati.test/v1',
+        'services.llm.senopati.api_key' => 'senopati-key',
+        'services.llm.senopati.model' => 'senopati-model',
     ]);
 });
 
@@ -189,11 +191,38 @@ test('kirim returns 404 and stores nothing for a session of another user', funct
     $this->assertDatabaseCount('chat_messages', 0);
 });
 
+test('kirim shows and stores the reply of Senopati when Ollama is unreachable', function () {
+    $user = User::factory()->create();
+    Http::fake([
+        'ollama.test/api/chat' => Http::failedConnection(),
+        'senopati.test/v1/chat/completions' => Http::response([
+            'choices' => [['message' => ['role' => 'assistant', 'content' => 'Tentu, kirimkan CV Anda.']]],
+            'usage' => ['total_tokens' => 88],
+        ]),
+    ]);
+
+    $chatBox = Livewire::actingAs($user)->test(ChatBox::class)
+        ->set('prompt', 'Bantu perbaiki CV saya')
+        ->call('kirim');
+
+    $chatBox->assertHasNoErrors()
+        ->assertSeeInOrder(['Bantu perbaiki CV saya', 'Tentu, kirimkan CV Anda.'])
+        ->assertDontSee('Layanan AI sedang tidak tersedia.');
+    $this->assertDatabaseCount('chat_messages', 2);
+    $this->assertDatabaseHas('chat_messages', [
+        'user_id' => $user->id,
+        'role' => 'assistant',
+        'content' => 'Tentu, kirimkan CV Anda.',
+        'model' => 'senopati-model',
+        'tokens_used' => 88,
+    ]);
+});
+
 test('kirim keeps the prompt and shows a notice when every provider fails', function () {
     $user = User::factory()->create();
     Http::fake([
         'ollama.test/api/chat' => Http::failedConnection(),
-        'senopati.test/api/chat' => Http::response(status: 500),
+        'senopati.test/v1/chat/completions' => Http::response(status: 500),
     ]);
 
     $chatBox = Livewire::actingAs($user)->test(ChatBox::class)

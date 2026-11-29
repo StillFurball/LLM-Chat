@@ -68,7 +68,7 @@ class ScanCv implements ShouldQueue
         }
 
         $this->scan->reportProgress(35, 'Memeriksa bagian-bagian CV');
-        $wordCount = count(preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY));
+        $wordCount = count(preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: []);
         $this->scan->update(['checks' => $this->checkSections($text, $wordCount), 'word_count' => $wordCount]);
 
         $this->scan->reportProgress(60, 'Meminta ulasan dari AI');
